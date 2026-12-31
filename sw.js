@@ -1,6 +1,6 @@
 // This origin (github.io) is shared with other apps: only ever touch caches named hashilog-*.
 // Offline shell. Everything the app needs is same-origin (map library included); only map tiles come from the network.
-const CACHE = 'hashilog-v5';
+const CACHE = 'hashilog-v6';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png',
               'vendor/leaflet.js', 'vendor/leaflet.css'];
 self.addEventListener('install', e => {
