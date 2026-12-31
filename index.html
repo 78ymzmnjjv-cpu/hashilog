@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>はしログ</title>
+<meta name="description" content="GPSで距離・ペース・タイムを測って記録するランニングアプリ">
+<meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="はしログ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* Layout: one column, thumb-reach controls at the bottom; the run screen is a single non-scrolling page. */
+:root{
+  --bg:#f2f4f7; --surface:#ffffff; --ink:#101828; --muted:#566074; --line:#dce1e9;
+  --accent:#1b4fd8; --accent-ink:#ffffff; --accent-soft:#e4ebff;
+  --warn:#b45309; --warn-soft:#fdf0d9; --stop:#c62828; --good:#0f7a45;
+  --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",sans-serif;
+  --num:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0b1020; --surface:#151c30; --ink:#eef1f7; --muted:#9ca7bd; --line:#28324b;
+    --accent:#7c9dff; --accent-ink:#0b1020; --accent-soft:#1c2748;
+    --warn:#f2b155; --warn-soft:#33270f; --stop:#ff7b72; --good:#52d08c;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font);-webkit-text-size-adjust:100%;
+  -webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.wrap{max-width:560px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- home ---------- */
+#home{padding-block:calc(env(safe-area-inset-top,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 32px);
+  display:flex;flex-direction:column;gap:20px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:22px;line-height:1.2;margin:0;letter-spacing:.02em}
+.today{color:var(--muted);font-size:14px}
+.week{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px 18px 14px;display:flex;flex-direction:column;gap:14px}
+.week-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.label{font-size:12px;color:var(--muted);letter-spacing:.08em}
+.week-km{font-size:44px;font-weight:800;line-height:1}
+.week-km small{font-size:16px;font-weight:600;color:var(--muted);margin-left:4px}
+.week-sub{font-size:14px;color:var(--muted);text-align:right}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:92px}
+.bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;min-width:0}
+.bar i{display:block;width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:var(--line);min-height:3px}
+.bar.on i{background:var(--accent)}
+.bar b{font-size:11px;font-weight:600;color:var(--muted);height:14px;line-height:14px}
+.bar span{font-size:12px;color:var(--muted)}
+.bar.today span{color:var(--ink);font-weight:700}
+
+.start-area{display:flex;flex-direction:column;align-items:center;gap:12px;padding-block:6px}
+.start{width:168px;height:168px;border-radius:50%;background:var(--accent);color:var(--accent-ink);
+  font-size:26px;font-weight:800;letter-spacing:.12em;box-shadow:0 10px 28px color-mix(in srgb,var(--accent) 35%,transparent);
+  transition:transform .12s ease}
+.start:active{transform:scale(.96)}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);
+  background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:34px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
+.chip.good .dot{background:var(--good)} .chip.ok .dot{background:var(--warn)} .chip.bad .dot{background:var(--stop)}
+.opts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.opt{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
+.note{font-size:13px;color:var(--muted);margin:0;text-align:center;max-width:34em}
+
+h2{font-size:15px;margin:0;letter-spacing:.04em}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.item{width:100%;display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;text-align:left;
+  background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.item canvas{width:56px;height:56px;border-radius:10px;background:var(--bg)}
+.item .when{font-size:13px;color:var(--muted)}
+.item .km{font-size:22px;font-weight:800;line-height:1.2}
+.item .km small{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px}
+.item .side{text-align:right;font-size:14px;color:var(--muted);line-height:1.5}
+.item .side b{color:var(--ink);font-weight:700}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;color:var(--muted);vertical-align:middle}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:16px;padding:22px 18px;color:var(--muted);font-size:14px;text-align:center}
+
+/* ---------- run ---------- */
+#run{height:100dvh;display:flex;flex-direction:column;gap:12px;
+  padding-block:calc(env(safe-area-inset-top,0px) + 14px) calc(env(safe-area-inset-bottom,0px) + 18px)}
+.run-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.state{font-size:14px;font-weight:700;color:var(--accent)}
+.state.paused{color:var(--warn)}
+.dist{text-align:center;line-height:1}
+.dist .v{font-size:clamp(76px,26vw,132px);font-weight:800;letter-spacing:-.02em}
+.dist .u{font-size:18px;font-weight:700;color:var(--muted);margin-left:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;min-width:0}
+.stat .v{font-size:clamp(22px,6.6vw,30px);font-weight:800;line-height:1.2}
+.mapbox{flex:1;min-height:120px;position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--surface)}
+.mapbox > div,.mapbox > canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctrl{display:flex;gap:12px}
+.big{flex:1;min-height:68px;border-radius:20px;font-size:20px;font-weight:800;letter-spacing:.06em;position:relative;overflow:hidden}
+.pause{background:var(--warn-soft);color:var(--warn);border:2px solid var(--warn)}
+.resume{background:var(--accent);color:var(--accent-ink)}
+.finish{background:var(--surface);color:var(--stop);border:2px solid var(--stop)}
+.cancel{background:var(--surface);border:2px solid var(--line)}
+.lock{flex:0 0 104px;background:var(--surface);border:2px solid var(--line);font-size:16px}
+.unlock{background:var(--surface);color:var(--ink);border:2px solid var(--ink);width:100%;flex:none}
+.hold::before{content:"";position:absolute;inset:0;background:currentColor;opacity:.2;transform:scaleX(0);transform-origin:left}
+.hold.holding::before{transform:scaleX(1);transition:transform .9s linear}
+.hold span{position:relative}
+.hold small{display:block;font-size:11px;font-weight:600;letter-spacing:0;opacity:.85}
+#lockOverlay{position:fixed;inset:0;z-index:1500;display:flex;flex-direction:column;justify-content:flex-end;
+  background:color-mix(in srgb,var(--bg) 30%,transparent);
+  padding:0 max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(16px,env(safe-area-inset-left,0px))}
+#lockOverlay > div{max-width:528px;width:100%;margin:0 auto}
+
+/* ---------- detail ---------- */
+#detail{padding-block:calc(env(safe-area-inset-top,0px) + 14px) calc(env(safe-area-inset-bottom,0px) + 32px);
+  display:flex;flex-direction:column;gap:16px}
+.back{min-height:44px;padding:6px 14px 6px 8px;border-radius:999px;font-size:15px;color:var(--accent);font-weight:700;align-self:flex-start}
+.d-when{color:var(--muted);font-size:14px}
+.d-map{height:260px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.splits{width:100%;border-collapse:collapse;font-size:15px}
+.splits th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:0 0 8px;letter-spacing:.06em}
+.splits td{padding:6px 0;vertical-align:middle}
+.splits td:first-child{width:4.2em;color:var(--muted)}
+.splits td:nth-child(2){width:4.6em;font-weight:700}
+.sbar{height:10px;border-radius:5px;background:var(--accent);min-width:4px}
+.sbar.best{background:var(--good)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:48px;padding:10px 18px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:15px;font-weight:600}
+.btn.danger{color:var(--stop);border-color:var(--stop)}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);width:max-content;transform:translateX(-50%);
+  background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:14px;max-width:calc(100% - 32px);z-index:2000;text-align:center}
+.leaflet-container{background:var(--surface);font-family:var(--font)}
+@media (prefers-reduced-motion:reduce){.start{transition:none}}
+</style>
+</head>
+<body>
+
+<main id="home" class="wrap">
+  <div class="top">
+    <h1>はしログ</h1>
+    <div class="today" id="todayLabel"></div>
+  </div>
+
+  <section class="week" aria-label="直近7日間のまとめ">
+    <div class="week-head">
+      <div>
+        <div class="label">直近7日間</div>
+        <div class="week-km num"><span id="weekKm">0.0</span><small>km</small></div>
+      </div>
+      <div class="week-sub num" id="weekSub">0回 ・ 0:00</div>
+    </div>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="start-area">
+    <button class="start" id="startBtn" type="button">スタート</button>
+    <div class="chip" id="homeGps"><span class="dot"></span><span id="homeGpsText">スタートを押すと位置情報を使います</span></div>
+    <div class="opts">
+      <button class="opt" id="voiceBtn" type="button" aria-pressed="true">1kmごとの音声：オン</button>
+      <button class="opt" id="demoBtn" type="button">GPSなしで試す（デモ走行）</button>
+    </div>
+    <p class="note">走っている間は、画面をつけたままにします（自動で消えないようにしています）。画面を消したり別のアプリに切り替えたりすると、その間は測れず、戻ったときに直線で結んだ距離だけを足します。</p>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>これまでの記録</h2>
+    <ul class="list" id="list"></ul>
+    <div class="empty" id="empty">まだ記録がありません。スタートを押して走ると、ここに記録が並びます。</div>
+  </section>
+</main>
+
+<main id="run" class="wrap" hidden>
+  <div class="run-top">
+    <div class="state" id="runState">計測中</div>
+    <div class="chip" id="runGps"><span class="dot"></span><span id="runGpsText">GPSを探しています…</span></div>
+  </div>
+  <div class="dist"><span class="v num" id="rDist">0.00</span><span class="u">km</span></div>
+  <div class="stats">
+    <div class="stat"><div class="label">タイム</div><div class="v num" id="rTime">0:00</div></div>
+    <div class="stat"><div class="label">平均ペース</div><div class="v num" id="rAvg">--</div></div>
+    <div class="stat"><div class="label">いまのペース</div><div class="v num" id="rNow">--</div></div>
+  </div>
+  <div class="mapbox"><div id="liveMap"></div><canvas id="liveCanvas" hidden></canvas></div>
+  <div class="ctrl">
+    <button class="big lock" id="lockBtn" type="button">誤タップ<br>防止</button>
+    <button class="big pause" id="pauseBtn" type="button">一時停止</button>
+    <button class="big resume" id="resumeBtn" type="button" hidden>再開</button>
+    <button class="big finish hold" id="finishBtn" type="button" hidden><span>終了<small>長押しで保存</small></span></button>
+    <button class="big cancel" id="cancelBtn" type="button" hidden>やめる</button>
+  </div>
+</main>
+<div id="lockOverlay" hidden><div><button class="big unlock hold" id="unlockBtn" type="button"><span>誤タップ防止中<small>長押しで解除</small></span></button></div></div>
+
+<main id="detail" class="wrap" hidden>
+  <button class="back" id="backBtn" type="button">‹ 記録の一覧へ</button>
+  <div>
+    <div class="d-when" id="dWhen"></div>
+    <div class="dist" style="text-align:left"><span class="v num" id="dDist" style="font-size:clamp(64px,20vw,96px)">0.00</span><span class="u">km</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="label">タイム</div><div class="v num" id="dTime">0:00</div></div>
+    <div class="stat"><div class="label">平均ペース</div><div class="v num" id="dAvg">--</div></div>
+    <div class="stat"><div class="label">最速の1km</div><div class="v num" id="dBest">--</div></div>
+  </div>
+  <div class="mapbox d-map"><div id="detailMap"></div><canvas id="detailCanvas" hidden></canvas></div>
+  <section class="card" id="splitCard">
+    <table class="splits">
+      <thead><tr><th>区間</th><th>タイム</th><th>速さ（長いほど速い）</th></tr></thead>
+      <tbody id="splitBody"></tbody>
+    </table>
+  </section>
+  <div class="row">
+    <button class="btn" id="gpxBtn" type="button">GPXファイルで書き出す</button>
+    <button class="btn danger" id="delBtn" type="button">この記録を消す</button>
+    <button class="btn" id="delCancel" type="button" hidden>やめる</button>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const K_RUNS = 'hashilog.runs', K_PREFS = 'hashilog.prefs', K_LIVE = 'hashilog.live';
+let runs = LS.get(K_RUNS, []);
+if (!Array.isArray(runs)) runs = [];
+runs = runs.filter(r => r && typeof r === 'object' && r.dist > 0 && r.dur > 0 && Array.isArray(r.splits));
+const prefs = Object.assign({ voice: true }, LS.get(K_PREFS, {}));
+
+/* ---------- formatting ---------- */
+const pad = n => String(n).padStart(2, '0');
+function fmtTime(s){
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`;
+}
+function fmtPace(secPerKm){
+  if (!isFinite(secPerKm) || secPerKm <= 0 || secPerKm > 3600) return '--';
+  const s = Math.round(secPerKm);
+  return `${Math.floor(s / 60)}'${pad(s % 60)}"`;
+}
+const fmtKm = m => (Math.floor(m / 10) / 100).toFixed(2);
+const WD = ['日','月','火','水','木','金','土'];
+function fmtWhen(ms){
+  const d = new Date(ms);
+  return `${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]}) ${d.getHours()}:${pad(d.getMinutes())}`;
+}
+function speakTime(s){
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? `${h}時間` : '') + `${m}分${x}秒`;
+}
+
+/* ---------- geometry ---------- */
+const RAD = Math.PI / 180;
+function hav(a, b){
+  const dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+const r5 = x => Math.round(x * 1e5) / 1e5;
+
+/* ---------- clock (デモ走行では早送りできる) ---------- */
+const clock = {
+  base: 0, real0: 0, speed: 1,
+  now(){ return this.speed === 1 ? Date.now() : this.base + (Date.now() - this.real0) * this.speed; },
+  setSpeed(s){ const n = this.now(); this.base = n; this.real0 = Date.now(); this.speed = s; }
+};
+
+/* ---------- tracker ---------- */
+const MAX_ACC = 35;      // これより粗い測位は使わない (m)
+const MAX_SPEED = 9;     // これより速い移動は測位の飛びとみなす (m/s ≒ 1kmあたり1分51秒)
+const SMOOTH = 0.5;      // 位置をならす強さ（1に近いほど生の測位に近い）
+const MIN_STEP = 8;      // 直前の採用点からこれだけ離れて初めて距離に足す (m)。細かい揺れを足さないため
+const GAP_SEC = 10;      // これより長く測位が途切れたら、ならしをやめて直線で結ぶ
+let T = freshT();
+function freshT(){
+  return { state: 'idle', startAt: 0, clock0: 0, dist: 0, segs: [[]], splits: [], lastSplitEl: 0,
+           last: null, raw: null, sm: null, jumps: 0, acc: null, lastFixReal: 0, elBefore: 0, resumedAt: 0, recent: [], demo: false };
+}
+function elapsed(){
+  return T.elBefore + (T.state === 'run' ? (clock.now() - T.resumedAt) / 1000 : 0);
+}
+function onPos(lat, lon, acc, el, speed){
+  T.acc = acc; T.lastFixReal = Date.now();
+  if (T.state === 'wait' && acc <= MAX_ACC){ beginTiming(); el = 0; }   // GPSをつかんだ瞬間に計測を始める
+  if (T.state !== 'run') return;
+  if (!(acc <= MAX_ACC)) return;
+  // 1) 測位の飛びを捨てる（生の位置どうしで判定。3回続いたら本当に移動したとみなして仕切り直す）
+  const raw = { lat, lon, el };
+  let gap = false;
+  if (T.raw){
+    const rdt = el - T.raw.el;
+    if (rdt <= 0) return;
+    gap = rdt > GAP_SEC;
+    if (hav(T.raw, raw) / rdt > MAX_SPEED * 1.5){
+      if (++T.jumps < 3) return;
+      T.sm = null; T.last = null;
+    }
+  }
+  T.raw = raw; T.jumps = 0;
+  // 2) 揺れをならす（直近の位置となめらかに平均する）
+  //    （測位が途切れた直後はならさない。古い位置に引きずられて距離を失うため）
+  if (T.sm && !gap){ T.sm.lat += SMOOTH * (lat - T.sm.lat); T.sm.lon += SMOOTH * (lon - T.sm.lon); }
+  else T.sm = { lat, lon };
+  lat = T.sm.lat; lon = T.sm.lon;
+  const p = { lat, lon, el };
+  const seg = T.segs[T.segs.length - 1];
+  if (!T.last){ T.last = p; seg.push([r5(lat), r5(lon), wallSec()]); drawLive(); return; }
+  if (!gap && typeof speed === 'number' && speed >= 0 && speed < 0.4) return;   // 端末が「止まっている」と言う間は足さない
+  const d = hav(T.last, p), dt = el - T.last.el;
+  if (d < Math.max(MIN_STEP, Math.min(acc, 20) * 0.5)) return;         // 立ち止まり中の揺れは足さない
+  if (dt <= 0 || d / dt > MAX_SPEED){ T.last = p; return; }      // 速すぎる移動は距離に入れない
+  const before = T.dist, t0 = T.last.el;
+  T.dist += d; T.last = p;
+  seg.push([r5(lat), r5(lon), wallSec()]);
+  T.recent.push({ el, d: T.dist });
+  while (T.recent.length > 2 && T.recent[0].el < el - 60) T.recent.shift();
+  let crossed = 0;
+  while (T.dist >= (T.splits.length + 1) * 1000){     // 1kmの境目を通った時刻は、前後の点の間を距離で按分して出す
+    const at = t0 + ((T.splits.length + 1) * 1000 - before) / d * dt;
+    T.splits.push(Math.max(1, Math.round(at - T.lastSplitEl))); T.lastSplitEl = at; crossed++;
+  }
+  if (crossed) say(`${T.splits.length}キロ。タイム、${speakTime(T.lastSplitEl)}。この1キロは、${speakTime(T.splits[T.splits.length - 1])}。`);
+  drawLive();
+}
+const wallSec = () => Math.round((clock.now() - T.clock0) / 1000);   // スタートからの実時間（一時停止も含む。GPX用）
+function nowPace(){
+  const r = T.recent; if (r.length < 2) return NaN;
+  const last = r[r.length - 1];
+  if (elapsed() - last.el > 12) return NaN;
+  let first = r[0];
+  for (const x of r){ if (x.el >= last.el - 30){ first = x; break; } }
+  const dd = last.d - first.d, dt = last.el - first.el;
+  if (dd < 20 || dt <= 0) return NaN;
+  return dt / (dd / 1000);
+}
+
+/* ---------- GPS ---------- */
+let watchId = null, gpsErr = null;
+function startGps(){
+  if (!('geolocation' in navigator)){ gpsErr = 'none'; return; }
+  if (watchId != null){ if (!gpsErr) return; stopGps(); }   // 失敗していた見張りは作り直す（許可し直した後など）
+  gpsErr = null;
+  watchId = navigator.geolocation.watchPosition(
+    p => { gpsErr = null; onPos(p.coords.latitude, p.coords.longitude, p.coords.accuracy, elapsed(), p.coords.speed); },
+    e => { gpsErr = e.code; },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+function stopGps(){
+  if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+}
+function gpsStatus(){
+  if (T.demo) return { cls: 'good', text: 'デモ走行（30倍速・400mトラックを周回）' };
+  if (gpsErr === 'none') return { cls: 'bad', text: 'この端末では位置情報が使えません' };
+  if (!window.isSecureContext) return { cls: 'bad', text: 'この開き方では位置情報が使えません（https で開く必要があります）' };
+  if (gpsErr === 1) return { cls: 'bad', text: '位置情報が許可されていません（iPhoneの「設定」→ Safari →「位置情報」で許可）' };
+  if (T.acc == null || Date.now() - T.lastFixReal > 15000) return { cls: '', text: 'GPSを探しています…' };
+  const a = Math.round(T.acc);
+  if (a <= 15) return { cls: 'good', text: `GPS 良好（誤差 約${a}m）` };
+  if (a <= MAX_ACC) return { cls: 'ok', text: `GPS やや弱い（誤差 約${a}m）` };
+  return { cls: 'bad', text: `GPS が弱く、距離に入れていません（誤差 約${a}m）` };
+}
+
+/* ---------- デモ走行: 400mトラックを 1kmあたり5分 で周回 ---------- */
+const demo = {
+  timer: null, lastEl: 0, lat0: 35.6812, lon0: 139.7671, r: 400 / (2 * Math.PI), v: 1000 / 300,
+  posAt(el){
+    const a = (this.v * el) / this.r;
+    const dN = this.r * Math.sin(a), dE = this.r * (1 - Math.cos(a));
+    return { lat: this.lat0 + dN / 111320, lon: this.lon0 + dE / (111320 * Math.cos(this.lat0 * RAD)) };
+  },
+  start(){
+    clock.setSpeed(30); this.lastEl = -1;
+    this.timer = setInterval(() => {
+      if (T.state !== 'run') { this.lastEl = Math.floor(elapsed()); return; }
+      const now = Math.floor(elapsed());
+      for (let el = this.lastEl + 1; el <= now; el++){ const p = this.posAt(el); onPos(p.lat, p.lon, 5, el); }
+      this.lastEl = now;
+    }, 33);
+  },
+  stop(){ clearInterval(this.timer); this.timer = null; clock.setSpeed(1); }
+};
+
+/* ---------- 音声・画面を消さない ---------- */
+function say(text){
+  if (!prefs.voice || !('speechSynthesis' in window)) return;
+  try{ const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = 1.05; speechSynthesis.speak(u); }catch(e){}
+}
+let wake = null;
+async function keepAwake(){
+  try{ if ('wakeLock' in navigator && !wake){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } }catch(e){ wake = null; }
+}
+function letSleep(){ try{ wake && wake.release(); }catch(e){} wake = null; }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && T.state !== 'idle') keepAwake();
+  if (document.visibilityState === 'hidden') saveLive();
+});
+
+/* ---------- 画面の切り替え ---------- */
+function show(id){
+  for (const v of ['home', 'run', 'detail']) $(v).hidden = v !== id;
+  window.scrollTo(0, 0);
+}
+let toastTimer = null;
+function toast(msg, ms = 4000){
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+}
+
+/* ---------- ラン開始・一時停止・終了 ---------- */
+let uiTimer = null, liveTimer = null;
+function beginTiming(){
+  T.state = 'run'; T.startAt = Date.now(); T.clock0 = T.resumedAt = clock.now();
+  syncCtrl(); say('スタート');
+}
+function startRun(isDemo){
+  const acc0 = T.acc, fix0 = T.lastFixReal;
+  const warm = !isDemo && watchId != null && acc0 != null && acc0 <= MAX_ACC && Date.now() - fix0 < 8000;
+  T = freshT(); T.demo = !!isDemo;
+  if (isDemo){ demo.start(); beginTiming(); }
+  else {
+    startGps();
+    if (warm){ T.acc = acc0; T.lastFixReal = fix0; beginTiming(); }
+    else { T.state = 'wait'; say('GPSを探します'); }      // つかむまでタイムは動かさない
+  }
+  enterRunView();
+}
+function cancelRun(){
+  if (T.state !== 'wait') return;
+  T.state = 'idle'; clearInterval(uiTimer); clearInterval(liveTimer); letSleep();
+  show('home'); renderHome();
+}
+function enterRunView(){
+  show('run'); keepAwake(); setupLiveMap(); syncCtrl(); tick();
+  clearInterval(uiTimer); uiTimer = setInterval(tick, 250);
+  clearInterval(liveTimer); liveTimer = setInterval(saveLive, 5000);
+}
+function pauseRun(){
+  if (T.state !== 'run') return;
+  T.elBefore = elapsed(); T.state = 'pause'; T.last = null; T.raw = null; T.sm = null; T.jumps = 0; T.recent = [];
+  syncCtrl(); tick(); saveLive();
+}
+function resumeRun(){
+  if (T.state !== 'pause') return;
+  if (T.segs[T.segs.length - 1].length) T.segs.push([]);
+  T.resumedAt = clock.now(); T.state = 'run';
+  if (!T.demo) startGps();
+  syncCtrl(); tick();
+}
+function finishRun(){
+  if (T.state === 'wait') return cancelRun();
+  if (T.state === 'idle') return;
+  const el = elapsed(), wasDemo = T.demo;
+  if (!wasDemo) saveLive();          // 本保存に失敗しても、途中保存から取り戻せるようにしておく
+  T.state = 'idle';
+  clearInterval(uiTimer); clearInterval(liveTimer);
+  if (wasDemo) demo.stop(); letSleep(); $('lockOverlay').hidden = true;
+  if (T.dist < 20){
+    LS.del(K_LIVE); show('home'); renderHome();
+    toast('20mより短かったので、記録は保存していません。');
+    return;
+  }
+  const run = {
+    id: T.startAt, start: T.startAt, dur: Math.max(1, Math.round(el)), dist: Math.floor(T.dist),
+    splits: T.splits.slice(), rest: { m: Math.floor(T.dist - T.splits.length * 1000), s: Math.round(el - T.lastSplitEl) },
+    segs: thin(T.segs), demo: wasDemo
+  };
+  runs.unshift(run);
+  if (LS.set(K_RUNS, runs)) LS.del(K_LIVE);
+  else toast('端末の保存場所がいっぱいで、まだ保存できていません。このまま古い記録を1つ消すと、この記録も保存されます。', 10000);
+  say(`おつかれさまでした。${fmtKm(run.dist)}キロ、${speakTime(run.dur)}。`);
+  openDetail(run.id);
+}
+function thin(segs){           // 保存用に点を間引く（8mより近い点は省く）
+  return segs.map(seg => {
+    const out = []; let prev = null;
+    seg.forEach((p, i) => {
+      const q = { lat: p[0], lon: p[1] };
+      if (!prev || i === seg.length - 1 || hav(prev, q) >= 8){ out.push(p); prev = q; }
+    });
+    return out;
+  }).filter(s => s.length > 1);
+}
+function syncCtrl(){
+  const paused = T.state === 'pause', wait = T.state === 'wait';
+  $('pauseBtn').hidden = paused || wait; $('lockBtn').hidden = paused || wait;
+  $('resumeBtn').hidden = !paused; $('finishBtn').hidden = !paused; $('cancelBtn').hidden = !wait;
+  const s = $('runState'); s.classList.toggle('paused', paused || wait);
+  s.textContent = wait ? 'GPSを待っています（つかめたら自動で始まります）' : paused ? '一時停止中' : '計測中';
+}
+function tick(){
+  const el = elapsed();
+  $('rDist').textContent = fmtKm(T.dist);
+  $('rTime').textContent = fmtTime(el);
+  $('rAvg').textContent = T.dist >= 50 ? fmtPace(el / (T.dist / 1000)) : '--';
+  $('rNow').textContent = T.state === 'run' ? fmtPace(nowPace()) : '--';
+  const g = gpsStatus();
+  $('runGps').className = 'chip ' + g.cls; $('runGpsText').textContent = g.text;
+}
+
+/* ---------- 途中の状態を保存（うっかり閉じても続きから） ---------- */
+function saveLive(){
+  if (T.state === 'idle' || T.state === 'wait' || T.demo) return;
+  LS.set(K_LIVE, { savedAt: Date.now(), el: elapsed(), startAt: T.startAt, dist: T.dist,
+                   segs: T.segs, splits: T.splits, lastSplitEl: T.lastSplitEl });
+}
+function restoreLive(){
+  const s = LS.get(K_LIVE, null);
+  if (!s) return false;
+  if (Date.now() - s.savedAt > 12 * 3600 * 1000 || !Array.isArray(s.segs)){ LS.del(K_LIVE); return false; }
+  T = freshT();
+  Object.assign(T, { state: 'pause', startAt: s.startAt, clock0: s.startAt, dist: s.dist || 0, segs: s.segs.length ? s.segs : [[]],
+                     splits: s.splits || [], lastSplitEl: s.lastSplitEl || 0, elBefore: s.el || 0 });
+  enterRunView(); startGps();
+  toast('前回のランが途中でした。「再開」で続き、「終了」長押しで保存します。', 5000);
+  return true;
+}
+
+/* ---------- 地図（Leaflet が読めたとき）と、読めないときの線画 ---------- */
+let leafletReady = null;
+function loadLeaflet(){
+  if (leafletReady) return leafletReady;
+  leafletReady = new Promise(res => {
+    if (window.L) return res(true);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet.css';
+    const js = document.createElement('script'); js.src = 'vendor/leaflet.js';
+    js.onload = () => res(!!window.L);
+    js.onerror = () => { leafletReady = null; res(false); };     // 次に開いたときにもう一度試す
+    document.head.append(css, js);
+    setTimeout(() => res(!!window.L), 7000);
+  });
+  return leafletReady;
+}
+function tiles(map){
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+}
+const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#1b4fd8';
+
+let liveMap = null, liveLines = [], liveDot = null;
+function setupLiveMap(){
+  if (liveMap){ liveMap.remove(); liveMap = null; }
+  liveLines = []; liveDot = null;
+  $('liveMap').hidden = true; $('liveCanvas').hidden = false; drawLive();
+  loadLeaflet().then(ok => {
+    if (!ok || T.state === 'idle' || liveMap) return;
+    $('liveCanvas').hidden = true; $('liveMap').hidden = false;
+    liveMap = L.map('liveMap', { zoomControl: false }).setView([35.6812, 139.7671], 16);
+    tiles(liveMap); drawLive(true);
+  });
+}
+function drawLive(full){
+  if (liveMap){
+    T.segs.forEach((seg, i) => {
+      const ll = seg.map(p => [p[0], p[1]]);
+      if (!liveLines[i]) liveLines[i] = L.polyline(ll, { color: accent(), weight: 5, opacity: .9 }).addTo(liveMap);
+      else if (full || i === T.segs.length - 1) liveLines[i].setLatLngs(ll);
+    });
+    const seg = T.segs[T.segs.length - 1], p = seg[seg.length - 1] || lastPoint(T.segs);
+    if (p){
+      if (!liveDot) liveDot = L.circleMarker([p[0], p[1]], { radius: 8, color: '#fff', weight: 3, fillColor: accent(), fillOpacity: 1 }).addTo(liveMap);
+      else liveDot.setLatLng([p[0], p[1]]);
+      liveMap.panTo([p[0], p[1]], { animate: false });
+    }
+  } else if (!$('liveCanvas').hidden){
+    drawRoute($('liveCanvas'), T.segs, true);
+  }
+}
+function lastPoint(segs){
+  for (let i = segs.length - 1; i >= 0; i--) if (segs[i].length) return segs[i][segs[i].length - 1];
+  return null;
+}
+function drawRoute(cv, segs, big){
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 56, h = cv.clientHeight || 56;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const c = cv.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, w, h);
+  const pts = segs.flat();
+  const css = getComputedStyle(document.documentElement);
+  if (pts.length < 2){
+    if (big){ c.fillStyle = css.getPropertyValue('--muted'); c.font = '14px sans-serif'; c.textAlign = 'center';
+      c.fillText('走り出すと、ここに通った道すじが出ます', w / 2, h / 2); }
+    return;
+  }
+  let a = Infinity, b = -Infinity, e = Infinity, f = -Infinity;
+  for (const p of pts){ a = Math.min(a, p[0]); b = Math.max(b, p[0]); e = Math.min(e, p[1]); f = Math.max(f, p[1]); }
+  const k = Math.cos(((a + b) / 2) * RAD), pad = big ? 24 : 7;
+  const sx = (f - e) * k || 1e-6, sy = (b - a) || 1e-6;
+  const s = Math.min((w - pad * 2) / sx, (h - pad * 2) / sy);
+  const ox = (w - sx * s) / 2, oy = (h - sy * s) / 2;
+  const X = p => ox + (p[1] - e) * k * s, Y = p => oy + (b - p[0]) * s;
+  c.lineWidth = big ? 4 : 2.5; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = css.getPropertyValue('--accent');
+  for (const seg of segs){
+    if (seg.length < 2) continue;
+    c.beginPath(); seg.forEach((p, i) => i ? c.lineTo(X(p), Y(p)) : c.moveTo(X(p), Y(p))); c.stroke();
+  }
+  if (big){
+    const st = pts[0], en = pts[pts.length - 1];
+    c.fillStyle = css.getPropertyValue('--good'); c.beginPath(); c.arc(X(st), Y(st), 6, 0, 7); c.fill();
+    c.fillStyle = css.getPropertyValue('--stop'); c.beginPath(); c.arc(X(en), Y(en), 6, 0, 7); c.fill();
+  }
+}
+
+/* ---------- ホーム ---------- */
+function dayKey(ms){ const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
+function renderHome(){
+  const now = new Date();
+  $('todayLabel').textContent = `${now.getMonth() + 1}月${now.getDate()}日(${WD[now.getDay()]})`;
+  const days = [];
+  for (let i = 6; i >= 0; i--){ const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i); days.push({ key: dayKey(d), wd: WD[d.getDay()], m: 0 }); }
+  let total = 0, count = 0, dur = 0;
+  for (const r of runs){
+    if (r.demo) continue;                 // デモ走行は集計に入れない
+    const day = days.find(x => x.key === dayKey(r.start));
+    if (day){ day.m += r.dist; total += r.dist; count++; dur += r.dur; }
+  }
+  $('weekKm').textContent = (total / 1000).toFixed(1);
+  $('weekSub').textContent = `${count}回 ・ ${fmtTime(dur)}`;
+  const max = Math.max(1000, ...days.map(d => d.m));
+  const bars = $('bars'); bars.textContent = '';
+  days.forEach((d, i) => {
+    const el = document.createElement('div'); el.className = 'bar' + (d.m ? ' on' : '') + (i === 6 ? ' today' : '');
+    const b = document.createElement('b'); b.className = 'num'; b.textContent = d.m ? (d.m / 1000).toFixed(1) : '';
+    const bar = document.createElement('i'); bar.style.height = Math.max(4, Math.round(d.m / max * 100)) + '%';
+    if (!d.m) bar.style.height = '3px';
+    const s = document.createElement('span'); s.textContent = i === 6 ? '今日' : d.wd;
+    el.append(b, bar, s); bars.append(el);
+  });
+  const list = $('list'); list.textContent = '';
+  $('empty').hidden = runs.length > 0;
+  for (const r of runs){
+    const li = document.createElement('li');
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'item';
+    const cv = document.createElement('canvas');
+    const mid = document.createElement('div');
+    const when = document.createElement('div'); when.className = 'when'; when.textContent = fmtWhen(r.start);
+    if (r.demo){ const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'デモ'; when.append(t); }
+    const km = document.createElement('div'); km.className = 'km num'; km.textContent = fmtKm(r.dist);
+    const u = document.createElement('small'); u.textContent = 'km'; km.append(u);
+    mid.append(when, km);
+    const side = document.createElement('div'); side.className = 'side num';
+    const b = document.createElement('b'); b.textContent = fmtTime(r.dur);
+    side.append(b, document.createElement('br'), document.createTextNode(fmtPace(r.dur / (r.dist / 1000)) + ' /km'));
+    btn.append(cv, mid, side);
+    btn.addEventListener('click', () => openDetail(r.id));
+    li.append(btn); list.append(li);
+    drawRoute(cv, r.segs || [], false);
+  }
+  const g = $('voiceBtn'); g.setAttribute('aria-pressed', String(prefs.voice));
+  g.textContent = '1kmごとの音声：' + (prefs.voice ? 'オン' : 'オフ');
+}
+
+/* ---------- 記録の詳細 ---------- */
+let current = null, detailMap = null;
+function openDetail(id){
+  const r = runs.find(x => x.id === id); if (!r) return;
+  current = r; show('detail');
+  $('dWhen').textContent = fmtWhen(r.start) + (r.demo ? '（デモ走行）' : '');
+  $('dDist').textContent = fmtKm(r.dist);
+  $('dTime').textContent = fmtTime(r.dur);
+  $('dAvg').textContent = fmtPace(r.dur / (r.dist / 1000));
+  const best = r.splits.length ? Math.min(...r.splits) : NaN;
+  $('dBest').textContent = fmtPace(best);
+  const rows = r.splits.map((s, i) => ({ name: `${i + 1} km`, s, pace: s }));
+  if (r.rest && r.rest.m >= 50) rows.push({ name: `+${r.rest.m} m`, s: r.rest.s, pace: r.rest.s / (r.rest.m / 1000), part: true });
+  const body = $('splitBody'); body.textContent = '';
+  $('splitCard').hidden = rows.length === 0;
+  const fastest = Math.min(...rows.map(x => x.pace));
+  for (const x of rows){
+    const tr = document.createElement('tr');
+    const a = document.createElement('td'); a.textContent = x.name;
+    const b = document.createElement('td'); b.className = 'num'; b.textContent = fmtTime(x.s);
+    const c = document.createElement('td');
+    const bar = document.createElement('div'); bar.className = 'sbar' + (!x.part && x.s === best ? ' best' : '');
+    bar.style.width = Math.max(6, Math.round(fastest / x.pace * 100) || 6) + '%';
+    bar.title = fmtPace(x.pace) + ' /km';
+    c.append(bar); tr.append(a, b, c); body.append(tr);
+  }
+  resetDelete();
+  if (detailMap){ detailMap.remove(); detailMap = null; }
+  $('detailMap').hidden = true; $('detailCanvas').hidden = false;
+  drawRoute($('detailCanvas'), r.segs || [], true);
+  loadLeaflet().then(ok => {
+    if (!ok || current !== r || $('detail').hidden || !(r.segs || []).length) return;
+    $('detailCanvas').hidden = true; $('detailMap').hidden = false;
+    detailMap = L.map('detailMap', { zoomControl: false }); tiles(detailMap);
+    const group = L.featureGroup(r.segs.map(s => L.polyline(s.map(p => [p[0], p[1]]), { color: accent(), weight: 5, opacity: .9 }))).addTo(detailMap);
+    detailMap.fitBounds(group.getBounds(), { padding: [24, 24] });
+  });
+}
+function resetDelete(){ $('delBtn').textContent = 'この記録を消す'; $('delBtn').dataset.armed = ''; $('delCancel').hidden = true; }
+$('delBtn').addEventListener('click', () => {
+  const b = $('delBtn');
+  if (!b.dataset.armed){ b.dataset.armed = '1'; b.textContent = '本当に消す（元に戻せません）'; $('delCancel').hidden = false; return; }
+  runs = runs.filter(x => x !== current); LS.set(K_RUNS, runs);
+  current = null; show('home'); renderHome(); toast('記録を消しました。');
+});
+$('delCancel').addEventListener('click', resetDelete);
+$('backBtn').addEventListener('click', () => { show('home'); renderHome(); });
+
+function gpx(r){
+  const iso = s => new Date(r.start + s * 1000).toISOString();
+  const segs = (r.segs || []).map(seg => '<trkseg>' + seg.map(p =>
+    `<trkpt lat="${p[0]}" lon="${p[1]}"><time>${iso(p[2])}</time></trkpt>`).join('') + '</trkseg>').join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="hashilog" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Run ${iso(0)}</name><type>running</type>${segs}</trk></gpx>`;
+}
+$('gpxBtn').addEventListener('click', async () => {
+  if (!current) return;
+  const d = new Date(current.start);
+  const name = `run-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`;
+  const file = new File([gpx(current)], name, { type: 'application/gpx+xml' });
+  try{
+    if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file] }); return; }
+  }catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+
+/* ---------- ボタン ---------- */
+$('startBtn').addEventListener('click', () => startRun(false));
+$('demoBtn').addEventListener('click', () => startRun(true));
+$('voiceBtn').addEventListener('click', () => { prefs.voice = !prefs.voice; LS.set(K_PREFS, prefs); renderHome(); });
+$('pauseBtn').addEventListener('click', pauseRun);
+$('resumeBtn').addEventListener('click', resumeRun);
+function hold(b, fn){                    // 0.9秒の長押しで実行（うっかり触れただけでは動かない）
+  let t = null;
+  const cancel = () => { clearTimeout(t); t = null; b.classList.remove('holding'); };
+  b.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    cancel(); b.classList.add('holding');
+    t = setTimeout(() => { cancel(); fn(); }, 900);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, cancel);
+  b.addEventListener('click', e => { if (e.detail === 0) fn(); });   // キーボード操作
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+hold($('finishBtn'), finishRun);
+hold($('unlockBtn'), () => { $('lockOverlay').hidden = true; });
+$('lockBtn').addEventListener('click', () => { $('lockOverlay').hidden = false; });
+$('cancelBtn').addEventListener('click', cancelRun);
+function homeGps(){
+  if ($('home').hidden) return;
+  const g = watchId != null || gpsErr ? gpsStatus() : { cls: '', text: 'スタートを押すと位置情報を使います' };
+  $('homeGps').className = 'chip ' + g.cls; $('homeGpsText').textContent = g.text;
+}
+setInterval(homeGps, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('home').hidden) renderHome(); });
+window.addEventListener('resize', () => { if (!$('run').hidden) drawLive(true); });
+window.addEventListener('pagehide', saveLive);
+
+/* ---------- 起動 ---------- */
+renderHome();
+if (!restoreLive() && navigator.permissions && navigator.permissions.query){
+  // すでに許可済みなら、先にGPSをつかんでおく（スタートを押してすぐ測れるように）
+  navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted' && T.state === 'idle') startGps(); }).catch(() => {});
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__hashilog = { clock, onPos, elapsed, get T(){ return T; }, get runs(){ return runs; }, finishRun };
+</script>
+</body>
+</html>

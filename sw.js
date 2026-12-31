@@ -1,0 +1,24 @@
+// Offline shell. Everything the app needs is same-origin (map library included); only map tiles come from the network.
+const CACHE = 'hashilog-v2';
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+              'vendor/leaflet.js', 'vendor/leaflet.css'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cached = await caches.match(req, { ignoreSearch: true });
+    const net = fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+      return res;
+    });
+    if (!cached) return net.catch(() => caches.match('index.html'));
+    // Fresh copy when the network answers quickly; the cached one when the signal is weak or gone.
+    return Promise.race([net, new Promise(r => setTimeout(() => r(cached), 2500))]).catch(() => cached);
+  })());
+});
