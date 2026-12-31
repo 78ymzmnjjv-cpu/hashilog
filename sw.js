@@ -1,12 +1,13 @@
+// This origin (github.io) is shared with other apps: only ever touch caches named hashilog-*.
 // Offline shell. Everything the app needs is same-origin (map library included); only map tiles come from the network.
-const CACHE = 'hashilog-v3';
+const CACHE = 'hashilog-v4';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png',
               'vendor/leaflet.js', 'vendor/leaflet.css'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('hashilog-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
