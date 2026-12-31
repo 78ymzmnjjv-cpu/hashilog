@@ -90,6 +90,31 @@ h2{font-size:15px;margin:0;letter-spacing:.04em}
 .tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;color:var(--muted);vertical-align:middle}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:16px;padding:22px 18px;color:var(--muted);font-size:14px;text-align:center}
 
+.goal{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:360px}
+.goal label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);letter-spacing:.06em;min-width:0}
+.goal select,.file-btn{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:6px 10px;width:100%}
+.sec{display:flex;flex-direction:column;gap:12px}
+.cal{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px 14px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cal-nav{width:44px;height:44px;border-radius:50%;font-size:24px;line-height:1;color:var(--accent)}
+.cal-nav:disabled{color:var(--line);cursor:default}
+.cal-title{text-align:center;font-weight:700;line-height:1.35}
+.cal-title small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.cal-wd{font-size:11px;color:var(--muted);text-align:center;padding-bottom:2px}
+.day{aspect-ratio:1;min-height:40px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:13px;color:var(--muted);line-height:1.15;padding:0}
+.day.on{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.day.on small{font-size:10px;font-weight:600}
+.day.today{outline:2px solid var(--ink);outline-offset:-2px}
+.pbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pb{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;min-width:0;display:block}
+.pb:disabled{cursor:default}
+.pb .v{font-size:clamp(18px,5.4vw,24px);font-weight:800;line-height:1.3}
+.pb .when{font-size:12px;color:var(--muted)}
+.backup{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.backup p{margin:0;font-size:13px;color:var(--muted)}
+
 /* ---------- run ---------- */
 #run{height:100dvh;display:flex;flex-direction:column;gap:12px;
   padding-block:calc(env(safe-area-inset-top,0px) + 14px) calc(env(safe-area-inset-bottom,0px) + 18px)}
@@ -102,6 +127,15 @@ h2{font-size:15px;margin:0;letter-spacing:.04em}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;min-width:0}
 .stat .v{font-size:clamp(22px,6.6vw,30px);font-weight:800;line-height:1.2}
+.pacer{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 14px;display:flex;flex-direction:column;gap:6px}
+.pacer-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+#pacerMain{font-size:22px;font-weight:800;line-height:1.3}
+#pacerMain.good{color:var(--good)} #pacerMain.late{color:var(--stop)}
+#pacerSub{font-size:14px;color:var(--muted)}
+.track{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--accent);width:0}
+.d-note{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.d-note b{color:var(--good)}
 .mapbox{flex:1;min-height:120px;position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--surface)}
 .mapbox > div,.mapbox > canvas{position:absolute;inset:0;width:100%;height:100%}
 .ctrl{display:flex;gap:12px}
@@ -166,6 +200,10 @@ h2{font-size:15px;margin:0;letter-spacing:.04em}
   <section class="start-area">
     <button class="start" id="startBtn" type="button">スタート</button>
     <div class="chip" id="homeGps"><span class="dot"></span><span id="homeGpsText">スタートを押すと位置情報を使います</span></div>
+    <div class="goal">
+      <label>目標の距離<select id="goalDist"></select></label>
+      <label>目標のペース<select id="goalPace"></select></label>
+    </div>
     <div class="opts">
       <button class="opt" id="voiceBtn" type="button" aria-pressed="true">1kmごとの音声：オン</button>
       <button class="opt" id="demoBtn" type="button">GPSなしで試す（デモ走行）</button>
@@ -173,10 +211,39 @@ h2{font-size:15px;margin:0;letter-spacing:.04em}
     <p class="note">走っている間は、画面をつけたままにします（自動で消えないようにしています）。画面を消したり別のアプリに切り替えたりすると、その間は測れず、戻ったときに直線で結んだ距離だけを足します。</p>
   </section>
 
-  <section style="display:flex;flex-direction:column;gap:12px">
+  <section class="sec">
+    <h2>月のカレンダー</h2>
+    <div class="cal">
+      <div class="cal-head">
+        <button class="cal-nav" id="calPrev" type="button" aria-label="前の月">‹</button>
+        <div class="cal-title"><span id="calTitle"></span><small class="num" id="calSub"></small></div>
+        <button class="cal-nav" id="calNext" type="button" aria-label="次の月">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2>自己ベスト</h2>
+    <div class="pbs" id="pbs"></div>
+  </section>
+
+  <section class="sec">
     <h2>これまでの記録</h2>
     <ul class="list" id="list"></ul>
     <div class="empty" id="empty">まだ記録がありません。スタートを押して走ると、ここに記録が並びます。</div>
+  </section>
+
+  <section class="sec">
+    <h2>バックアップ</h2>
+    <div class="backup">
+      <p id="backupNote"></p>
+      <div class="row">
+        <button class="btn" id="exportBtn" type="button">すべての記録を書き出す</button>
+        <button class="btn" id="importBtn" type="button">ファイルから取り込む</button>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
   </section>
 </main>
 
@@ -190,6 +257,10 @@ h2{font-size:15px;margin:0;letter-spacing:.04em}
     <div class="stat"><div class="label">タイム</div><div class="v num" id="rTime">0:00</div></div>
     <div class="stat"><div class="label">平均ペース</div><div class="v num" id="rAvg">--</div></div>
     <div class="stat"><div class="label">いまのペース</div><div class="v num" id="rNow">--</div></div>
+  </div>
+  <div class="pacer" id="pacer" hidden>
+    <div class="pacer-row"><span class="num" id="pacerMain"></span><span class="num" id="pacerSub"></span></div>
+    <div class="track" id="pacerTrack" hidden><i id="pacerBar"></i></div>
   </div>
   <div class="mapbox"><div id="liveMap"></div><canvas id="liveCanvas" hidden></canvas></div>
   <div class="ctrl">
@@ -213,6 +284,7 @@ h2{font-size:15px;margin:0;letter-spacing:.04em}
     <div class="stat"><div class="label">平均ペース</div><div class="v num" id="dAvg">--</div></div>
     <div class="stat"><div class="label">最速の1km</div><div class="v num" id="dBest">--</div></div>
   </div>
+  <div class="d-note" id="dNote" hidden></div>
   <div class="mapbox d-map"><div id="detailMap"></div><canvas id="detailCanvas" hidden></canvas></div>
   <section class="card" id="splitCard">
     <table class="splits">
@@ -241,7 +313,7 @@ const K_RUNS = 'hashilog.runs', K_PREFS = 'hashilog.prefs', K_LIVE = 'hashilog.l
 let runs = LS.get(K_RUNS, []);
 if (!Array.isArray(runs)) runs = [];
 runs = runs.filter(r => r && typeof r === 'object' && r.dist > 0 && r.dur > 0 && Array.isArray(r.splits));
-const prefs = Object.assign({ voice: true }, LS.get(K_PREFS, {}));
+const prefs = Object.assign({ voice: true, goalDist: 0, goalPace: 0 }, LS.get(K_PREFS, {}));
 
 /* ---------- formatting ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -261,6 +333,11 @@ function fmtWhen(ms){
   const d = new Date(ms);
   return `${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]}) ${d.getHours()}:${pad(d.getMinutes())}`;
 }
+function fmtDiff(d){                     // 目標との差。マイナスは先行
+  const a = Math.abs(Math.round(d));
+  return (a >= 60 ? `${Math.floor(a / 60)}分${a % 60}秒` : `${a}秒`) + (d <= 0 ? ' 先行' : ' 遅れ');
+}
+const distLabel = m => m === 21097 ? 'ハーフ（21.1km）' : m === 42195 ? 'フル（42.2km）' : `${m / 1000} km`;
 function speakTime(s){
   s = Math.round(s);
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
@@ -292,6 +369,7 @@ const GAP_SEC = 10;      // これより長く測位が途切れたら、なら�
 let T = freshT();
 function freshT(){
   return { state: 'idle', startAt: 0, clock0: 0, dist: 0, segs: [[]], splits: [], lastSplitEl: 0,
+           goalDist: 0, goalPace: 0, goalHit: false,
            last: null, raw: null, sm: null, jumps: 0, acc: null, lastFixReal: 0, elBefore: 0, resumedAt: 0, recent: [], demo: false };
 }
 function elapsed(){
@@ -337,7 +415,16 @@ function onPos(lat, lon, acc, el, speed){
     const at = t0 + ((T.splits.length + 1) * 1000 - before) / d * dt;
     T.splits.push(Math.max(1, Math.round(at - T.lastSplitEl))); T.lastSplitEl = at; crossed++;
   }
-  if (crossed) say(`${T.splits.length}キロ。タイム、${speakTime(T.lastSplitEl)}。この1キロは、${speakTime(T.splits[T.splits.length - 1])}。`);
+  if (crossed){
+    let msg = `${T.splits.length}キロ。タイム、${speakTime(T.lastSplitEl)}。この1キロは、${speakTime(T.splits[T.splits.length - 1])}。`;
+    if (T.goalPace) msg += `目標より、${fmtDiff(T.lastSplitEl - T.splits.length * T.goalPace)}。`;
+    say(msg);
+  }
+  if (T.goalDist && !T.goalHit && T.dist >= T.goalDist){
+    T.goalHit = true;
+    say(`目標の距離に到達しました。タイム、${speakTime(el)}。`);
+    toast('目標の距離に到達しました。終わるときは、一時停止 →「終了」を長押し。', 6000);
+  }
   drawLive();
 }
 const wallSec = () => Math.round((clock.now() - T.clock0) / 1000);   // スタートからの実時間（一時停止も含む。GPX用）
@@ -434,7 +521,7 @@ function beginTiming(){
 function startRun(isDemo){
   const acc0 = T.acc, fix0 = T.lastFixReal;
   const warm = !isDemo && watchId != null && acc0 != null && acc0 <= MAX_ACC && Date.now() - fix0 < 8000;
-  T = freshT(); T.demo = !!isDemo;
+  T = freshT(); T.demo = !!isDemo; T.goalDist = +prefs.goalDist || 0; T.goalPace = +prefs.goalPace || 0;
   if (isDemo){ demo.start(); beginTiming(); }
   else {
     startGps();
@@ -483,11 +570,15 @@ function finishRun(){
     splits: T.splits.slice(), rest: { m: Math.floor(T.dist - T.splits.length * 1000), s: Math.round(el - T.lastSplitEl) },
     segs: thin(T.segs), demo: wasDemo
   };
+  if (T.goalDist || T.goalPace) run.goal = { dist: T.goalDist, pace: T.goalPace };
+  const before = bests(runs);
   runs.unshift(run);
+  const pb = wasDemo ? [] : newBests(before, run);
   if (LS.set(K_RUNS, runs)) LS.del(K_LIVE);
   else toast('端末の保存場所がいっぱいで、まだ保存できていません。このまま古い記録を1つ消すと、この記録も保存されます。', 10000);
-  say(`おつかれさまでした。${fmtKm(run.dist)}キロ、${speakTime(run.dur)}。`);
+  say(`おつかれさまでした。${fmtKm(run.dist)}キロ、${speakTime(run.dur)}。` + (pb.length ? `自己ベスト更新です。${pb.join('、')}。` : ''));
   openDetail(run.id);
+  if (pb.length) toast('自己ベスト更新：' + pb.join('・'), 7000);
 }
 function thin(segs){           // 保存用に点を間引く（8mより近い点は省く）
   return segs.map(seg => {
@@ -512,6 +603,25 @@ function tick(){
   $('rTime').textContent = fmtTime(el);
   $('rAvg').textContent = T.dist >= 50 ? fmtPace(el / (T.dist / 1000)) : '--';
   $('rNow').textContent = T.state === 'run' ? fmtPace(nowPace()) : '--';
+  const hasGoal = !!(T.goalDist || T.goalPace);
+  $('pacer').hidden = !hasGoal;
+  if (hasGoal){
+    let main = '', sub = '', cls = '';
+    if (T.goalPace){
+      if (T.dist >= 100){ const d = el - T.dist / 1000 * T.goalPace; main = fmtDiff(d); cls = d <= 0 ? 'good' : 'late'; sub = `目標 ${fmtPace(T.goalPace)} /km`; }
+      else main = `目標 ${fmtPace(T.goalPace)} /km`;
+    }
+    if (T.goalDist){
+      const rest = T.goalDist - T.dist;
+      const t = rest > 0 ? `あと ${(Math.ceil(rest / 10) / 100).toFixed(2)} km` : '目標の距離に到達';
+      if (T.goalPace) sub = t;
+      else { main = t; sub = rest > 0 && T.dist >= 200 ? `このままだと ${fmtTime(el / T.dist * T.goalDist)}` : ''; if (rest <= 0) cls = 'good'; }
+      $('pacerBar').style.width = Math.min(100, Math.round(T.dist / T.goalDist * 100)) + '%';
+    }
+    $('pacerTrack').hidden = !T.goalDist;
+    const m = $('pacerMain'); m.textContent = main; m.className = 'num ' + cls;
+    $('pacerSub').textContent = sub;
+  }
   const g = gpsStatus();
   $('runGps').className = 'chip ' + g.cls; $('runGpsText').textContent = g.text;
 }
@@ -520,7 +630,8 @@ function tick(){
 function saveLive(){
   if (T.state === 'idle' || T.state === 'wait' || T.demo) return;
   LS.set(K_LIVE, { savedAt: Date.now(), el: elapsed(), startAt: T.startAt, dist: T.dist,
-                   segs: T.segs, splits: T.splits, lastSplitEl: T.lastSplitEl });
+                   segs: T.segs, splits: T.splits, lastSplitEl: T.lastSplitEl,
+                   goalDist: T.goalDist, goalPace: T.goalPace, goalHit: T.goalHit });
 }
 function restoreLive(){
   const s = LS.get(K_LIVE, null);
@@ -528,7 +639,8 @@ function restoreLive(){
   if (Date.now() - s.savedAt > 12 * 3600 * 1000 || !Array.isArray(s.segs)){ LS.del(K_LIVE); return false; }
   T = freshT();
   Object.assign(T, { state: 'pause', startAt: s.startAt, clock0: s.startAt, dist: s.dist || 0, segs: s.segs.length ? s.segs : [[]],
-                     splits: s.splits || [], lastSplitEl: s.lastSplitEl || 0, elBefore: s.el || 0 });
+                     splits: s.splits || [], lastSplitEl: s.lastSplitEl || 0, elBefore: s.el || 0,
+                     goalDist: +s.goalDist || 0, goalPace: +s.goalPace || 0, goalHit: !!s.goalHit });
   enterRunView(); startGps();
   toast('前回のランが途中でした。「再開」で続き、「終了」長押しで保存します。', 5000);
   return true;
@@ -665,7 +777,148 @@ function renderHome(){
   }
   const g = $('voiceBtn'); g.setAttribute('aria-pressed', String(prefs.voice));
   g.textContent = '1kmごとの音声：' + (prefs.voice ? 'オン' : 'オフ');
+  renderCal(); renderPb();
+  const real = runs.filter(r => !r.demo).length;
+  $('backupNote').textContent = `記録は、この端末のこのアプリの中だけにあります（いま ${real}件）。機種変更の前や、ときどき書き出しておくと安心です。取り込みは、今ある記録に足すだけで、消しません。`;
 }
+
+/* ---------- 目標 ---------- */
+(function initGoal(){
+  const d = $('goalDist'), p = $('goalPace');
+  for (const m of [0, 1000, 2000, 3000, 5000, 7000, 10000, 15000, 21097, 42195]) d.add(new Option(m ? distLabel(m) : 'なし', m));
+  p.add(new Option('なし', 0));
+  for (let x = 210; x <= 600; x += 15) p.add(new Option(fmtPace(x) + ' /km', x));
+  d.value = String(prefs.goalDist || 0); p.value = String(prefs.goalPace || 0);
+  if (d.selectedIndex < 0) d.value = '0';
+  if (p.selectedIndex < 0) p.value = '0';
+  d.addEventListener('change', () => { prefs.goalDist = +d.value; LS.set(K_PREFS, prefs); });
+  p.addEventListener('change', () => { prefs.goalPace = +p.value; LS.set(K_PREFS, prefs); });
+})();
+
+/* ---------- 自己ベスト ---------- */
+function best5(sp){                      // 連続する5区間（1km区切り）の合計がいちばん短いもの
+  let sum = 0, b = Infinity;
+  for (let i = 0; i < sp.length; i++){ sum += sp[i]; if (i >= 5) sum -= sp[i - 5]; if (i >= 4) b = Math.min(b, sum); }
+  return b;
+}
+function bests(list){
+  const o = { k1: null, k5: null, long: null };
+  for (const r of list){
+    if (r.demo) continue;
+    const v1 = r.splits.length ? Math.min(...r.splits) : Infinity, v5 = best5(r.splits);
+    if (v1 < (o.k1 ? o.k1.v : Infinity)) o.k1 = { v: v1, r };
+    if (v5 < (o.k5 ? o.k5.v : Infinity)) o.k5 = { v: v5, r };
+    if (r.dist > (o.long ? o.long.v : 0)) o.long = { v: r.dist, r };
+  }
+  return o;
+}
+function newBests(before, run){          // 前の記録がある項目だけ「更新」と数える
+  const out = [], v1 = run.splits.length ? Math.min(...run.splits) : Infinity, v5 = best5(run.splits);
+  if (before.k1 && v1 < before.k1.v) out.push('1km最速');
+  if (before.k5 && v5 < before.k5.v) out.push('5km最速');
+  if (before.long && run.dist > before.long.v) out.push('最長距離');
+  return out;
+}
+function renderPb(){
+  const b = bests(runs), box = $('pbs'); box.textContent = '';
+  const items = [['1km 最速', b.k1, x => fmtTime(x)], ['5km 最速', b.k5, x => fmtTime(x)], ['最長距離', b.long, x => fmtKm(x) + ' km']];
+  for (const [name, hit, f] of items){
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'pb'; el.disabled = !hit;
+    const l = document.createElement('div'); l.className = 'label'; l.textContent = name;
+    const v = document.createElement('div'); v.className = 'v num'; v.textContent = hit ? f(hit.v) : '--';
+    const w = document.createElement('div'); w.className = 'when';
+    if (hit){ const d = new Date(hit.r.start); w.textContent = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; el.addEventListener('click', () => openDetail(hit.r.id)); }
+    else w.textContent = name === '5km 最速' ? '5km走ると出ます' : 'まだありません';
+    el.append(l, v, w); box.append(el);
+  }
+}
+
+/* ---------- 月のカレンダー ---------- */
+let calYM = null;
+function renderCal(){
+  const now = new Date();
+  if (!calYM) calYM = { y: now.getFullYear(), m: now.getMonth() };
+  const { y, m } = calYM, days = new Date(y, m + 1, 0).getDate(), lead = new Date(y, m, 1).getDay();
+  const byDay = {}; let total = 0, count = 0;
+  for (const r of runs){
+    if (r.demo) continue;
+    const d = new Date(r.start);
+    if (d.getFullYear() !== y || d.getMonth() !== m) continue;
+    const k = d.getDate(); (byDay[k] = byDay[k] || { m: 0, r }).m += r.dist; total += r.dist; count++;
+  }
+  $('calTitle').textContent = `${y}年${m + 1}月`;
+  $('calSub').textContent = `${(total / 1000).toFixed(1)} km ・ ${count}回`;
+  $('calNext').disabled = y > now.getFullYear() || (y === now.getFullYear() && m >= now.getMonth());
+  const g = $('calGrid'); g.textContent = '';
+  for (const w of WD){ const h = document.createElement('div'); h.className = 'cal-wd'; h.textContent = w; g.append(h); }
+  for (let i = 0; i < lead; i++) g.append(document.createElement('div'));
+  for (let d = 1; d <= days; d++){
+    const hit = byDay[d], isToday = y === now.getFullYear() && m === now.getMonth() && d === now.getDate();
+    const c = document.createElement(hit ? 'button' : 'div');
+    c.className = 'day num' + (hit ? ' on' : '') + (isToday ? ' today' : '');
+    c.append(document.createTextNode(String(d)));
+    if (hit){
+      c.type = 'button';
+      const km = (hit.m / 1000).toFixed(1);
+      const sm = document.createElement('small'); sm.textContent = km; c.append(sm);
+      c.setAttribute('aria-label', `${m + 1}月${d}日、${km}キロの記録を開く`);
+      c.addEventListener('click', () => openDetail(hit.r.id));
+    }
+    g.append(c);
+  }
+}
+$('calPrev').addEventListener('click', () => { calYM = calYM.m ? { y: calYM.y, m: calYM.m - 1 } : { y: calYM.y - 1, m: 11 }; renderCal(); });
+$('calNext').addEventListener('click', () => { calYM = calYM.m < 11 ? { y: calYM.y, m: calYM.m + 1 } : { y: calYM.y + 1, m: 0 }; renderCal(); });
+
+/* ---------- バックアップと復元 ---------- */
+async function saveFile(file){
+  try{
+    if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file] }); return; }
+  }catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const num = (x, lo, hi) => typeof x === 'number' && isFinite(x) && x >= lo && x <= hi;
+function cleanRun(x){                    // 取り込むファイルは信用しない。知っている項目だけを、範囲を確かめて写す
+  if (!x || typeof x !== 'object') return null;
+  if (!num(x.start, 946684800000, Date.now() + 86400000) || !num(x.dist, 1, 1e6) || !num(x.dur, 1, 7 * 86400)) return null;
+  const splits = Array.isArray(x.splits) ? x.splits.slice(0, 1000).filter(v => num(v, 1, 86400)).map(Math.round) : [];
+  const segs = (Array.isArray(x.segs) ? x.segs.slice(0, 500) : []).map(seg => (Array.isArray(seg) ? seg.slice(0, 100000) : [])
+    .filter(p => Array.isArray(p) && num(p[0], -90, 90) && num(p[1], -180, 180))
+    .map(p => [r5(p[0]), r5(p[1]), num(p[2], 0, 7 * 86400) ? Math.round(p[2]) : 0])).filter(seg => seg.length > 1);
+  const out = { id: Math.round(x.start), start: Math.round(x.start), dur: Math.round(x.dur), dist: Math.floor(x.dist), splits, segs, demo: false };
+  out.rest = x.rest && num(x.rest.m, 0, 1000) && num(x.rest.s, 0, 86400) ? { m: Math.floor(x.rest.m), s: Math.round(x.rest.s) } : { m: 0, s: 0 };
+  if (x.goal && num(x.goal.dist, 0, 1e6) && num(x.goal.pace, 0, 3600)) out.goal = { dist: x.goal.dist, pace: x.goal.pace };
+  return out;
+}
+$('exportBtn').addEventListener('click', () => {
+  const real = runs.filter(r => !r.demo);
+  if (!real.length){ toast('書き出す記録がまだありません。'); return; }
+  const d = new Date();
+  const name = `hashilog-backup-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+  saveFile(new File([JSON.stringify({ app: 'hashilog', version: 1, exportedAt: d.toISOString(), runs: real })], name, { type: 'application/json' }));
+});
+$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (f.size > 30 * 1024 * 1024){ toast('ファイルが大きすぎます（30MBまで）。'); return; }
+  let data;
+  try{ data = JSON.parse(await f.text()); }catch(err){ toast('このファイルは読めませんでした。はしログで書き出した .json ファイルを選んでください。', 6000); return; }
+  const list = Array.isArray(data) ? data : data && Array.isArray(data.runs) ? data.runs : null;
+  if (!list){ toast('はしログの記録が入ったファイルではないようです。', 6000); return; }
+  const have = new Set(runs.map(r => r.id)); let added = 0, dup = 0, bad = 0;
+  const next = runs.slice();
+  for (const x of list){
+    const r = cleanRun(x);
+    if (!r) bad++; else if (have.has(r.id)) dup++; else { have.add(r.id); next.push(r); added++; }
+  }
+  next.sort((a, b) => b.start - a.start);
+  if (added && !LS.set(K_RUNS, next)){ toast('端末の保存場所が足りず、取り込めませんでした。今ある記録はそのままです。', 7000); return; }
+  if (added) runs = next;
+  renderHome();
+  toast(`${added}件を取り込みました。` + (dup ? `${dup}件は、すでにありました。` : '') + (bad ? `${bad}件は、形が違うので飛ばしました。` : ''), 7000);
+});
 
 /* ---------- 記録の詳細 ---------- */
 let current = null, detailMap = null;
@@ -678,6 +931,19 @@ function openDetail(id){
   $('dAvg').textContent = fmtPace(r.dur / (r.dist / 1000));
   const best = r.splits.length ? Math.min(...r.splits) : NaN;
   $('dBest').textContent = fmtPace(best);
+  const note = $('dNote'); note.textContent = '';
+  if (r.goal && (r.goal.dist || r.goal.pace)){
+    const parts = [];
+    if (r.goal.dist) parts.push(`${distLabel(r.goal.dist)}（${r.dist >= r.goal.dist ? '達成' : '未達'}）`);
+    if (r.goal.pace) parts.push(`${fmtPace(r.goal.pace)} /km（${fmtDiff(r.dur - r.dist / 1000 * r.goal.pace)}）`);
+    const g = document.createElement('div'); g.textContent = '目標：' + parts.join(' ・ '); note.append(g);
+  }
+  if (!r.demo){
+    const b = bests(runs), mine = [];
+    if (b.k1 && b.k1.r === r) mine.push('1km最速'); if (b.k5 && b.k5.r === r) mine.push('5km最速'); if (b.long && b.long.r === r) mine.push('最長距離');
+    if (mine.length){ const p = document.createElement('div'); const s = document.createElement('b'); s.textContent = '自己ベスト：' + mine.join('・'); p.append(s); note.append(p); }
+  }
+  note.hidden = !note.childNodes.length;
   const rows = r.splits.map((s, i) => ({ name: `${i + 1} km`, s, pace: s }));
   if (r.rest && r.rest.m >= 50) rows.push({ name: `+${r.rest.m} m`, s: r.rest.s, pace: r.rest.s / (r.rest.m / 1000), part: true });
   const body = $('splitBody'); body.textContent = '';
@@ -725,12 +991,7 @@ $('gpxBtn').addEventListener('click', async () => {
   if (!current) return;
   const d = new Date(current.start);
   const name = `run-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`;
-  const file = new File([gpx(current)], name, { type: 'application/gpx+xml' });
-  try{
-    if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file] }); return; }
-  }catch(e){ if (e && e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  saveFile(new File([gpx(current)], name, { type: 'application/gpx+xml' }));
 });
 
 /* ---------- ボタン ---------- */
@@ -772,7 +1033,7 @@ if (!restoreLive() && navigator.permissions && navigator.permissions.query){
   navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted' && T.state === 'idle') startGps(); }).catch(() => {});
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__hashilog = { clock, onPos, elapsed, get T(){ return T; }, get runs(){ return runs; }, finishRun };
+window.__hashilog = { clock, onPos, elapsed, cleanRun, bests, best5, get T(){ return T; }, get runs(){ return runs; }, finishRun };
 </script>
 </body>
 </html>
